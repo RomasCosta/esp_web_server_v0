@@ -1,0 +1,57 @@
+#include <WiFi.h>
+#include <WebServer.h>
+
+const char* ssid = "Nome_wifi";
+const char* password = "Senha";
+
+// Credenciais para segurança
+const char* www_username = "admin";
+const char* www_password = "123"; // Troque por uma senha forte
+
+WebServer server(80);
+const int ledPin = 2;
+
+// Função para verificar se o usuário está logado
+bool isAuthenticated() {
+    if (!server.authenticate(www_username, www_password)) {
+        server.requestAuthentication();
+        return false;
+    }
+    return true;
+}
+
+void handleOn() {
+    //if (!isAuthenticated()) return;
+    digitalWrite(ledPin, HIGH);
+    server.send(200, "application/json", "{\"status\":true}");
+}
+
+void handleOff() {
+   //if (!isAuthenticated()) return;
+    digitalWrite(ledPin, LOW);
+    server.send(200, "application/json", "{\"status\":false}");
+}
+
+void handleStatus() {
+    // Rota de status não precisa de senha para o health check ser rápido, 
+    // mas você pode adicionar se quiser.
+    int state = digitalRead(ledPin);
+    server.send(200, "application/json", "{\"status\":" + String(state == HIGH ? "true" : "false") + "}");
+}
+
+void setup() {
+    Serial.begin(115200);
+    pinMode(ledPin, OUTPUT);
+    WiFi.begin(ssid, password);
+    while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+    Serial.println(WiFi.localIP());
+
+    server.on("/on", handleOn);
+    server.on("/off", handleOff);
+    server.on("/status", handleStatus);
+    server.begin();
+}
+
+void loop() {
+    server.handleClient();
+}
